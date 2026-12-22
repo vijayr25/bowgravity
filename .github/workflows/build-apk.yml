@@ -44,6 +44,39 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Apply custom Android app icon
+        run: |
+          if ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
+          RES="android/app/src/main/res"
+          SRC="assets/icon-512.png"
+          declare -A LEGACY=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
+          declare -A FG=( [mdpi]=108 [hdpi]=162 [xhdpi]=216 [xxhdpi]=324 [xxxhdpi]=432 )
+          for D in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$RES/mipmap-$D"
+            S="${LEGACY[$D]}"
+            F="${FG[$D]}"
+            convert "$SRC" -resize "${S}x${S}" "PNG32:$RES/mipmap-$D/ic_launcher.png"
+            convert "$SRC" -resize "${S}x${S}" \( -size "${S}x${S}" xc:none -fill white -draw "circle $((S/2)),$((S/2)) $((S/2)),0" \) -alpha off -compose CopyOpacity -composite "PNG32:$RES/mipmap-$D/ic_launcher_round.png"
+            convert "$SRC" -resize "$((F*76/100))x$((F*76/100))" -background "#0b1120" -gravity center -extent "${F}x${F}" "PNG32:$RES/mipmap-$D/ic_launcher_foreground.png"
+          done
+          mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#0b1120</color>
+          </resources>
+          EOF
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+
       - name: Configure landscape orientation & app display
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"

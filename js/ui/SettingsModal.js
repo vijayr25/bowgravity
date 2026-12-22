@@ -266,6 +266,12 @@ export function initSettingsModal(game, dom) {
           <div><strong>Progress Data</strong><small>Clear saved level completion badges</small></div>
           <button id="btnClearProgress" type="button" class="btn" style="color:#fb7185;">Reset Progress</button>
         </div>
+        <!-- EXPORT_ONLY_START -->
+        <div class="setting-row">
+          <div><strong>CrazyGames Web Export</strong><small>Standalone ZIP with individual HTML/CSS/JS files</small></div>
+          <a id="btnDownloadCrazyGames" class="btn btn-primary" href="./download/bowgravity-crazygames.zip" download="bowgravity-crazygames.zip" style="text-decoration:none;">Download ZIP</a>
+        </div>
+        <!-- EXPORT_ONLY_END -->
       `;
       body.appendChild(grpAudio);
 

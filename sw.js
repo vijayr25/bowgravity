@@ -1,10 +1,13 @@
-const CACHE_NAME = 'ragdoll-mayhem-v1';
+const CACHE_NAME = 'ragdoll-mayhem-v3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
-  './assets/icon.svg',
+  './assets/favicon.png',
+  './assets/apple-touch-icon.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './js/main.js',
   './js/config.js',
   './js/audio.js',

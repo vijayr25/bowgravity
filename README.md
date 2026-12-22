@@ -35,7 +35,7 @@ bowgravity/
 ├── sw.js                   # Offline service worker cache
 ├── package.json            # Capacitor 6 Android config
 ├── capacitor.config.json   # Android appId (com.vijayr25.bowgravity)
-├── assets/icon.svg
+├── assets/icon-512.png
 ├── css/styles.css
 └── js/
     ├── main.js
