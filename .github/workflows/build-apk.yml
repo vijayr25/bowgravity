@@ -1,0 +1,82 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Stage web assets into www/
+        run: npm run prepare:www
+
+      - name: Add Android platform & sync assets
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure landscape orientation & app display
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'android:screenOrientation' "$MANIFEST"; then
+            sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' "$MANIFEST"
+          fi
+
+      - name: Build Debug APK with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK output
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk bowgravity-debug.apk
+          ls -lh bowgravity-debug.apk
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bowgravity-debug-apk
+          path: bowgravity-debug.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: BowGravity Android APK (Latest)
+          body: |
+            Automated Android APK build of **BowGravity (Ragdoll Mayhem: Stunt Archers)**.
+
+            **How to install on Android:**
+            1. Download `bowgravity-debug.apk` below.
+            2. Open the APK on your phone and allow *Install from unknown sources* if prompted.
+            3. Launch **BowGravity** in landscape fullscreen!
+          files: bowgravity-debug.apk
+          make_latest: "true"

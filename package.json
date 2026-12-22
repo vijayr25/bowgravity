@@ -1,0 +1,17 @@
+{
+  "name": "bowgravity",
+  "version": "1.0.0",
+  "description": "Ragdoll Mayhem: Stunt Archers — 2D physics-based ragdoll archery duel for Web & Android",
+  "private": true,
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "prepare:www": "rm -rf www && mkdir -p www && cp -r index.html manifest.json sw.js css js assets www/"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "appId": "com.vijayr25.bowgravity",
+  "appName": "BowGravity",
+  "webDir": "www",
+  "backgroundColor": "#0b1120",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b1120"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

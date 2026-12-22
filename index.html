@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ragdoll Mayhem: Stunt Archers</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar">
+      <div class="brand">
+        <div class="brand-badge">RM</div>
+        <div style="min-width:0;">
+          <div class="brand-title">Ragdoll Mayhem</div>
+          <div class="brand-sub">Stunt Archers · Web &amp; Android</div>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span class="dot" style="background:#0ea5e9"></span>
+        <strong id="scoreP1">0</strong>
+        <span id="hudLevelPill" class="pill">L1/5</span>
+        <span id="hudEnemyCount" class="hide-sm" style="font-weight:700;">Enemies: 1</span>
+        <strong id="scoreAI">0</strong>
+        <span class="dot" style="background:#f43f5e"></span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btnMaps" type="button" class="btn" title="Maps &amp; Levels">
+          <span id="mapDot" class="dot" style="background:#38bdf8"></span>
+          <span id="mapBtnLabel">Stunt · L1</span>
+        </button>
+        <button id="btnChars" type="button" class="btn hide-sm" title="Select Character">Characters</button>
+        <button id="btnSettings" type="button" class="btn" title="Game Settings">Settings</button>
+        <button id="btnAudio" type="button" class="btn hide-sm" title="Toggle Sound">Sound: On</button>
+        <button id="btnRestartTop" type="button" class="btn btn-primary" title="Restart Level">Restart</button>
+      </div>
+    </header>
+
+    <!-- Main Arena Stage -->
+    <main class="stage" id="canvasWrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="rotate-banner">Rotate phone to landscape for best view</div>
+
+      <div class="info-badge hide-sm">
+        <span>P1: <strong id="stateP1">STANDING</strong></span>
+        <span style="opacity:0.4">|</span>
+        <strong id="hudMapTag">STUNT ARENA · ACE</strong>
+        <span style="opacity:0.4">|</span>
+        <strong id="hudDiffTag" style="color:#fbbf24">NORMAL</strong>
+      </div>
+
+      <!-- Level 5 Giant Boss Health Bar -->
+      <div id="bossBarWrap" class="boss-bar hidden">
+        <div class="boss-bar-top">
+          <span style="color:#fbbf24">👑 GIANT BOSS</span>
+          <span id="bossHpText" style="font-family:monospace;">280 / 280</span>
+        </div>
+        <div class="boss-track">
+          <div id="bossHpFill" class="boss-fill" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Multi-touch Move Joystick -->
+      <div class="joystick-wrap">
+        <div id="joyBase" class="joy-base">
+          <span>◀</span><span>▶</span>
+          <div id="joyKnob" class="joy-knob"></div>
+        </div>
+        <span class="joy-label">Move (A/D)</span>
+      </div>
+
+      <div id="dragHint" class="drag-hint">Drag to aim &amp; draw · Release to fire</div>
+
+      <!-- Victory / Defeat Overlay -->
+      <div id="endOverlay" class="overlay hidden">
+        <div class="end-card">
+          <div><span id="endBadge" class="pill">VICTORY</span></div>
+          <h2 id="endTitle" style="margin:0;font-size:20px;font-weight:900;">Level Cleared!</h2>
+          <p id="endStats" style="margin:0;font-size:12px;color:#94a3b8;font-family:monospace;"></p>
+          <button id="btnNextLevelOverlay" type="button" class="btn btn-primary" style="justify-content:center;padding:10px;">Next Level →</button>
+          <div class="grid-2" style="grid-template-columns:1fr 1fr;">
+            <button id="btnRestartOverlay" type="button" class="btn" style="justify-content:center;">Retry Level</button>
+            <button id="btnOpenMapsOverlay" type="button" class="btn" style="justify-content:center;">Maps &amp; Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Professional Tabbed Game Settings Modal -->
+      <div id="modalOverlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div>
+              <h2 style="margin:0;font-size:15px;font-weight:900;">Game Hub &amp; Settings</h2>
+              <small style="color:#94a3b8;">Maps, 5 levels, characters, mobile controls &amp; physics</small>
+            </div>
+            <button id="btnCloseModal" type="button" class="btn" aria-label="Close">✕</button>
+          </div>
+          <div class="tab-strip">
+            <button type="button" class="tab-btn active" data-tab="maps">Maps &amp; Levels</button>
+            <button type="button" class="tab-btn" data-tab="characters">Characters</button>
+            <button type="button" class="tab-btn" data-tab="settings">Settings</button>
+            <button type="button" class="tab-btn" data-tab="physics">Physics</button>
+          </div>
+          <div id="modalBody" class="modal-body"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
