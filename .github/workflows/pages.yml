@@ -24,10 +24,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Stage web assets
+      - name: Build CrazyGames ZIP & stage web assets
         run: |
-          rm -rf _site && mkdir -p _site
+          python3 build_crazygames.py
+          rm -rf _site && mkdir -p _site/download
           cp -r index.html manifest.json sw.js css js assets _site/
+          cp exports/bowgravity-crazygames.zip _site/download/bowgravity-crazygames.zip
+          touch _site/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

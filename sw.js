@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ragdoll-mayhem-v3';
+const CACHE_NAME = 'ragdoll-mayhem-v4';
 const ASSETS = [
   './',
   './index.html',
