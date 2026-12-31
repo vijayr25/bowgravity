@@ -41,6 +41,7 @@
         <strong id="scoreP1">0</strong>
         <span id="hudLevelPill" class="pill">L1/5</span>
         <span id="hudEnemyCount" class="hide-sm" style="font-weight:700;">Enemies: 1</span>
+        <span class="pill hide-sm" title="Score / Best">★ <strong id="hudScoreVal">0</strong> <span style="opacity:0.5">/</span> <span id="hudBestVal" style="color:#fbbf24">0</span></span>
         <strong id="scoreAI">0</strong>
         <span class="dot" style="background:#f43f5e"></span>
       </div>
@@ -53,6 +54,7 @@
         <button id="btnChars" type="button" class="btn hide-sm" title="Select Character">Characters</button>
         <button id="btnSettings" type="button" class="btn" title="Game Settings">Settings</button>
         <button id="btnAudio" type="button" class="btn hide-sm" title="Toggle Sound">Sound: On</button>
+        <button id="btnPause" type="button" class="btn" title="Pause Game (P)" aria-label="Pause Game">Pause</button>
         <button id="btnRestartTop" type="button" class="btn btn-primary" title="Restart Level">Restart</button>
       </div>
     </header>
@@ -92,6 +94,46 @@
       </div>
 
       <div id="dragHint" class="drag-hint">Drag to aim &amp; draw · Release to fire</div>
+
+      <!-- Title / Start Overlay -->
+      <div id="titleOverlay" class="overlay title-overlay">
+        <div class="title-card">
+          <div class="title-head">
+            <img src="./assets/icon-192.png" alt="Ragdoll Mayhem" class="title-icon" />
+            <div>
+              <h1 class="title-main">Ragdoll Mayhem</h1>
+              <div class="title-sub">Stunt Archers</div>
+            </div>
+          </div>
+          <div class="title-meta">
+            <span class="pill">Best: <strong id="titleBestScore" style="color:#fbbf24">0</strong></span>
+            <span class="pill">Cleared: <strong id="titleClearedCount" style="color:#4ade80">0/20</strong></span>
+            <span class="pill" id="titleCurrentTag">Stunt Arena · L1</span>
+          </div>
+          <button id="btnPlayStart" type="button" class="btn btn-primary title-play-btn">PLAY</button>
+          <div class="title-secondary-row">
+            <button id="btnTitleMaps" type="button" class="btn">Maps &amp; Levels</button>
+            <button id="btnTitleChars" type="button" class="btn">Heroes</button>
+            <button id="btnTitleSettings" type="button" class="btn">Settings</button>
+          </div>
+          <p class="title-controls">Drag to aim &amp; draw · Release to fire · A/D or Joystick to move</p>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="end-card">
+          <div><span class="pill">PAUSED</span></div>
+          <h2 style="margin:0;font-size:20px;font-weight:900;">Game Paused</h2>
+          <p id="pauseStats" style="margin:0;font-size:12px;color:#94a3b8;font-family:monospace;"></p>
+          <button id="btnResumePause" type="button" class="btn btn-primary" style="justify-content:center;padding:10px;">Resume</button>
+          <div class="grid-2" style="grid-template-columns:1fr 1fr;">
+            <button id="btnRestartPause" type="button" class="btn" style="justify-content:center;">Restart Level</button>
+            <button id="btnSettingsPause" type="button" class="btn" style="justify-content:center;">Settings</button>
+          </div>
+          <button id="btnTitlePause" type="button" class="btn" style="justify-content:center;">Main Menu</button>
+        </div>
+      </div>
 
       <!-- Victory / Defeat Overlay -->
       <div id="endOverlay" class="overlay hidden">

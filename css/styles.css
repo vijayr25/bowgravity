@@ -508,6 +508,98 @@ input[type="range"] {
   white-space: nowrap;
 }
 
+.title-overlay {
+  background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.35), rgba(2, 6, 23, 0.8));
+}
+
+.title-card {
+  width: min(420px, 92vw);
+  max-height: 90%;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: popIn 0.24s ease;
+}
+
+.title-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.title-main {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-align: left;
+}
+
+.title-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #38bdf8;
+  text-align: left;
+  margin-top: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.title-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.title-play-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  border-radius: 12px;
+}
+
+.title-secondary-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.title-secondary-row .btn {
+  justify-content: center;
+  padding: 8px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.title-controls {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .brand-sub, .hide-sm { display: none !important; }
   .grid-2 { grid-template-columns: 1fr; }
@@ -515,6 +607,9 @@ input[type="range"] {
   .drag-hint { left: auto; right: 12px; transform: none; font-size: 11px; }
   .joy-base { width: 96px; height: 48px; }
   .joy-knob { width: 38px; height: 38px; }
+  .title-card { padding: 14px; gap: 10px; }
+  .title-icon { width: 48px; height: 48px; }
+  .title-main { font-size: 18px; }
 }
 
 @media (orientation: portrait) and (max-width: 600px) {

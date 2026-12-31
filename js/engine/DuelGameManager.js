@@ -7,6 +7,7 @@ import {
   clamp, lerp, segmentVsRect, triggerHaptic, saveClearedLevels
 } from '../config.js';
 import { SFX } from '../audio.js';
+import { YT } from '../platform/ytgameAdapter.js';
 import { renderArenaMap } from '../maps/renderer.js';
 import { spawnLevelEnemies } from '../levels.js';
 import { getCharacterById } from '../characters/index.js';
@@ -15,9 +16,12 @@ import { BowController } from './BowController.js';
 import { drawShadow, drawCharacter, drawHealthBar, drawDebugRig } from './GameRenderer.js';
 
 export class DuelGameManager {
-  constructor(canvas, dom) {
+  constructor(canvas, dom, options = {}) {
     this.canvas = canvas;
     this.dom = dom;
+    this.onFirstFrame = typeof options.onFirstFrame === 'function' ? options.onFirstFrame : null;
+    this.onPauseChange = typeof options.onPauseChange === 'function' ? options.onPauseChange : null;
+    this.onScoreChange = typeof options.onScoreChange === 'function' ? options.onScoreChange : null;
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.isDark = true;
@@ -25,7 +29,15 @@ export class DuelGameManager {
     this.scale = 1; this.offsetX = 0; this.offsetY = 0;
     this.winsP1 = 0; this.winsAI = 0;
     this.shotsFired = 0; this.headshots = 0;
+    this.headshotStreak = 0;
+    this.levelScore = 0;
     this.duelActive = true; this.firstShotDone = false;
+    this.pendingEndWinner = null;
+    this.endDelayTimer = 0;
+
+    this.pauseReasons = new Set();
+    if (options.startOnTitle) this.pauseReasons.add('title');
+    this.firstFrameRendered = false;
 
     this.timeScale = 1.0; this.slowMoTimer = 0; this.shakeMag = 0; this.windTime = 0;
     this.arrows = []; this.particles = []; this.floatTexts = []; this.hitRings = [];
@@ -49,6 +61,7 @@ export class DuelGameManager {
 
     this.enemies = spawnLevelEnemies(this.player);
     this.updateEnemyHud();
+    this.updateScoreHud();
 
     this.lastFrame = performance.now();
     this.accum = 0;
@@ -56,6 +69,62 @@ export class DuelGameManager {
     this.bindEvents();
     this.resize();
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  isPaused() {
+    return this.pauseReasons.size > 0;
+  }
+
+  setPaused(paused, reason = 'user') {
+    const wasPaused = this.isPaused();
+    if (paused) this.pauseReasons.add(reason);
+    else this.pauseReasons.delete(reason);
+    const nowPaused = this.isPaused();
+
+    if (nowPaused && !wasPaused) {
+      this.cancelActiveInput();
+      SFX.setSystemPaused(true);
+    } else if (!nowPaused && wasPaused) {
+      this.lastFrame = performance.now();
+      this.accum = 0;
+      SFX.setSystemPaused(false);
+    }
+
+    if (this.onPauseChange && (nowPaused !== wasPaused || reason === 'user' || reason === 'title')) {
+      this.onPauseChange(nowPaused, this.pauseReasons);
+    }
+  }
+
+  cancelActiveInput() {
+    this.dragging = false;
+    this.dragPointerId = null;
+    this.arrowNocked = false;
+    this.dragPower = 0;
+    this.player.isAiming = false;
+    this.player.drawPower = 0;
+    this.keys.left = false;
+    this.keys.right = false;
+    this.joyInput = 0;
+    this.joyPointerId = null;
+    if (this.dom.joyKnob) this.dom.joyKnob.style.transform = 'translate(-50%, -50%)';
+    SFX.stopBowStretch();
+  }
+
+  addScore(points) {
+    const add = Math.max(0, Math.round(points));
+    if (add <= 0) return;
+    this.levelScore += add;
+    GAME_STATE.totalScore += add;
+    if (GAME_STATE.totalScore > GAME_STATE.bestScore) {
+      GAME_STATE.bestScore = GAME_STATE.totalScore;
+    }
+    this.updateScoreHud();
+  }
+
+  updateScoreHud() {
+    if (this.dom.hudScoreVal) this.dom.hudScoreVal.textContent = String(GAME_STATE.totalScore);
+    if (this.dom.hudBestVal) this.dom.hudBestVal.textContent = String(GAME_STATE.bestScore);
+    if (this.onScoreChange) this.onScoreChange(GAME_STATE.totalScore, GAME_STATE.bestScore);
   }
 
   applyPlayerCharacter(charDef) {
@@ -95,20 +164,23 @@ export class DuelGameManager {
     }
   }
 
-  restartDuel() {
+  restartDuel(resetRunScore = false) {
     SFX.stopBowStretch();
     this.arrows = []; this.particles = []; this.floatTexts = []; this.hitRings = [];
-    this.shotsFired = 0; this.headshots = 0;
-    this.duelActive = true; this.timeScale = 1.0; this.slowMoTimer = 0; this.shakeMag = 0;
-    this.dragging = false; this.arrowNocked = false; this.dragPower = 0;
-    this.joyInput = 0; this.joyPointerId = null;
-    if (this.dom.joyKnob) this.dom.joyKnob.style.transform = 'translate(-50%, -50%)';
+    this.shotsFired = 0; this.headshots = 0; this.headshotStreak = 0; this.levelScore = 0;
+    if (resetRunScore) GAME_STATE.totalScore = 0;
+    this.duelActive = true;
+    this.pendingEndWinner = null;
+    this.endDelayTimer = 0;
+    this.timeScale = 1.0; this.slowMoTimer = 0; this.shakeMag = 0;
+    this.cancelActiveInput();
 
     this.player.buildRig(220, GROUND_Y);
     this.player.moveInput = 0;
     this.playerBow.fireCooldown = 0;
     this.enemies = spawnLevelEnemies(this.player);
     this.updateEnemyHud();
+    this.updateScoreHud();
     this.dom.endOverlay.classList.add('hidden');
   }
 
@@ -150,7 +222,21 @@ export class DuelGameManager {
         life: isHead || isKO ? 1.15 : 0.8, maxLife: isHead || isKO ? 1.15 : 0.8
       });
 
-      if (ev.char.team === 1 && isHead) this.headshots++;
+      if (ev.char.team === 1) {
+        if (isHead) {
+          this.headshots++;
+          this.headshotStreak++;
+          GAME_STATE.totalHeadshots++;
+          const bonus = 120 + (this.headshotStreak - 1) * 60;
+          this.addScore(bonus);
+        } else {
+          this.headshotStreak = 0;
+          this.addScore(25);
+        }
+        if (isKO) {
+          this.addScore(isGiantKO ? 1000 : 250);
+        }
+      }
       this.updateEnemyHud();
 
       if (ev.char === this.player && isKO) {
@@ -195,37 +281,48 @@ export class DuelGameManager {
 
     if (winner === 'p1') {
       this.winsP1++;
+      const hpBonus = Math.round(clamp(this.player.health, 0, this.player.maxHealth) * 2);
+      const lvlBonus = 300 * GAME_STATE.currentLevel;
+      const diffMult = GAME_STATE.currentDiff.id === 'hard' ? 1.5 : GAME_STATE.currentDiff.id === 'easy' ? 0.75 : 1.0;
+      this.addScore((lvlBonus + hpBonus) * diffMult);
       GAME_STATE.clearedLevels[GAME_STATE.currentMap.id].add(GAME_STATE.currentLevel);
       saveClearedLevels();
+      YT.sendScore(GAME_STATE.bestScore);
     } else {
       this.winsAI++;
+      saveClearedLevels();
+      YT.sendScore(GAME_STATE.bestScore);
     }
     this.dom.scoreP1.textContent = String(this.winsP1);
     this.dom.scoreAI.textContent = String(this.winsAI);
 
-    setTimeout(() => {
-      if (this.duelActive) return;
-      const p1Won = winner === 'p1';
-      const isFinal = GAME_STATE.currentLevel >= 5;
-      if (p1Won) {
-        this.dom.endBadge.textContent = isFinal ? 'MAP CLEARED!' : `LEVEL ${GAME_STATE.currentLevel} CLEARED`;
-        this.dom.endBadge.style.background = 'rgba(245,158,11,0.22)';
-        this.dom.endBadge.style.color = '#fbbf24';
-        this.dom.endTitle.textContent = isFinal ? 'Giant Defeated! 👑' : `Victory — Level ${GAME_STATE.currentLevel}!`;
-        this.dom.btnNextLevelOverlay.textContent = isFinal
-          ? (SETTINGS.autoRandomMap ? 'Random Next Map →' : 'Next Map (L1) →')
-          : `Next Level (L${GAME_STATE.currentLevel + 1}) →`;
-        this.dom.btnNextLevelOverlay.classList.remove('hidden');
-      } else {
-        this.dom.endBadge.textContent = 'DEFEAT';
-        this.dom.endBadge.style.background = 'rgba(244,63,94,0.22)';
-        this.dom.endBadge.style.color = '#fb7185';
-        this.dom.endTitle.textContent = `Defeated on Level ${GAME_STATE.currentLevel}`;
-        this.dom.btnNextLevelOverlay.classList.add('hidden');
-      }
-      this.dom.endStats.textContent = `${GAME_STATE.currentMap.name} · ${GAME_STATE.currentDiff.label} · Shots: ${this.shotsFired} · Headshots: ${this.headshots}`;
-      this.dom.endOverlay.classList.remove('hidden');
-    }, 820);
+    // Driven by loop() realDt so system pause / user pause halts the end-screen timer too
+    this.pendingEndWinner = winner;
+    this.endDelayTimer = 0.82;
+  }
+
+  showEndOverlay(winner) {
+    if (this.duelActive) return;
+    const p1Won = winner === 'p1';
+    const isFinal = GAME_STATE.currentLevel >= 5;
+    if (p1Won) {
+      this.dom.endBadge.textContent = isFinal ? 'MAP CLEARED!' : `LEVEL ${GAME_STATE.currentLevel} CLEARED`;
+      this.dom.endBadge.style.background = 'rgba(245,158,11,0.22)';
+      this.dom.endBadge.style.color = '#fbbf24';
+      this.dom.endTitle.textContent = isFinal ? 'Giant Defeated! 👑' : `Victory — Level ${GAME_STATE.currentLevel}!`;
+      this.dom.btnNextLevelOverlay.textContent = isFinal
+        ? (SETTINGS.autoRandomMap ? 'Random Next Map →' : 'Next Map (L1) →')
+        : `Next Level (L${GAME_STATE.currentLevel + 1}) →`;
+      this.dom.btnNextLevelOverlay.classList.remove('hidden');
+    } else {
+      this.dom.endBadge.textContent = 'DEFEAT';
+      this.dom.endBadge.style.background = 'rgba(244,63,94,0.22)';
+      this.dom.endBadge.style.color = '#fb7185';
+      this.dom.endTitle.textContent = `Defeated on Level ${GAME_STATE.currentLevel}`;
+      this.dom.btnNextLevelOverlay.classList.add('hidden');
+    }
+    this.dom.endStats.textContent = `Score: ${GAME_STATE.totalScore} · Best: ${GAME_STATE.bestScore} · Shots: ${this.shotsFired} · Headshots: ${this.headshots}`;
+    this.dom.endOverlay.classList.remove('hidden');
   }
 
   resize() {
@@ -270,7 +367,7 @@ export class DuelGameManager {
       };
       joyBase.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault(); SFX.unlock();
-        if (this.joyPointerId !== null) return;
+        if (this.isPaused() || this.joyPointerId !== null) return;
         this.joyPointerId = e.pointerId;
         joyBase.setPointerCapture(e.pointerId);
         updateJoy(e);
@@ -285,7 +382,7 @@ export class DuelGameManager {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       SFX.unlock();
-      if (!this.duelActive || !this.playerBow.canFire() || this.dragging) return;
+      if (this.isPaused() || !this.duelActive || !this.playerBow.canFire() || this.dragging) return;
       const pt = this.screenToWorld(e.clientX, e.clientY);
       this.dragging = true; this.arrowNocked = false;
       this.dragPointerId = e.pointerId;
@@ -294,7 +391,7 @@ export class DuelGameManager {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.dragging || e.pointerId !== this.dragPointerId) return;
+      if (this.isPaused() || !this.dragging || e.pointerId !== this.dragPointerId) return;
       this.dragCurr = this.screenToWorld(e.clientX, e.clientY);
       const sign = SETTINGS.dragMode === 'direct' ? -1 : 1;
       const dx = (this.dragStart.x - this.dragCurr.x) * sign;
@@ -319,13 +416,13 @@ export class DuelGameManager {
     const releaseShot = (e) => {
       if (!this.dragging || e.pointerId !== this.dragPointerId) return;
       this.dragging = false; this.dragPointerId = null; this.arrowNocked = false;
-      if (this.duelActive && this.dragPower >= 0.08 && this.player.isAiming) {
+      if (!this.isPaused() && this.duelActive && this.dragPower >= 0.08 && this.player.isAiming) {
         if (this.playerBow.fire(this.dragPower, (a) => this.spawnArrow(a))) {
           this.shotsFired++;
           triggerHaptic(12);
           if (!this.firstShotDone) {
             this.firstShotDone = true;
-            this.dom.dragHint.style.opacity = '0';
+            if (this.dom.dragHint) this.dom.dragHint.style.opacity = '0';
           }
         } else SFX.stopBowStretch();
       } else {
@@ -337,6 +434,14 @@ export class DuelGameManager {
     this.canvas.addEventListener('pointercancel', releaseShot);
 
     window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if ((e.key === 'p' || e.key === 'P') && !this.pauseReasons.has('title') && !this.pauseReasons.has('modal')) {
+        this.setPaused(!this.pauseReasons.has('user'), 'user');
+        return;
+      }
+      if (this.isPaused()) return;
       if (e.key === 'r' || e.key === 'R') this.restartDuel();
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.keys.left = true;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.keys.right = true;
@@ -346,7 +451,7 @@ export class DuelGameManager {
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.keys.right = false;
     });
     window.addEventListener('blur', () => {
-      this.keys.left = false; this.keys.right = false; this.joyInput = 0; SFX.stopBowStretch();
+      this.cancelActiveInput();
     });
   }
 
@@ -402,23 +507,46 @@ export class DuelGameManager {
   }
 
   loop(now) {
-    const realDt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    const realDt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
-    if (this.slowMoTimer > 0) {
-      this.slowMoTimer -= realDt;
-      if (this.slowMoTimer <= 0) { this.slowMoTimer = 0; this.timeScale = 1.0; }
-    } else {
-      this.timeScale = lerp(this.timeScale, 1.0, Math.min(1, realDt * 12));
-    }
-    this.shakeMag *= Math.pow(0.008, realDt);
-    if (this.shakeMag < 0.15) this.shakeMag = 0;
 
-    this.accum += realDt * this.timeScale;
-    while (this.accum >= FIXED_DT) {
-      this.stepFixed(FIXED_DT);
-      this.accum -= FIXED_DT;
+    if (!this.isPaused()) {
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer -= realDt;
+        if (this.slowMoTimer <= 0) { this.slowMoTimer = 0; this.timeScale = 1.0; }
+      } else {
+        this.timeScale = lerp(this.timeScale, 1.0, Math.min(1, realDt * 12));
+      }
+      this.shakeMag *= Math.pow(0.008, realDt);
+      if (this.shakeMag < 0.15) this.shakeMag = 0;
+
+      if (this.endDelayTimer > 0 && this.pendingEndWinner) {
+        this.endDelayTimer -= realDt;
+        if (this.endDelayTimer <= 0) {
+          const w = this.pendingEndWinner;
+          this.pendingEndWinner = null;
+          this.endDelayTimer = 0;
+          this.showEndOverlay(w);
+        }
+      }
+
+      this.accum += realDt * this.timeScale;
+      while (this.accum >= FIXED_DT) {
+        this.stepFixed(FIXED_DT);
+        this.accum -= FIXED_DT;
+      }
+    } else if (this.pauseReasons.has('title') && !this.pauseReasons.has('system') && !this.pauseReasons.has('visibility')) {
+      // Gentle ambient map animation while on the Title Screen (no enemy combat)
+      this.windTime += realDt * 0.65;
     }
+
     this.render();
+
+    if (!this.firstFrameRendered) {
+      this.firstFrameRendered = true;
+      if (this.onFirstFrame) this.onFirstFrame();
+    }
+
     requestAnimationFrame((t) => this.loop(t));
   }
 

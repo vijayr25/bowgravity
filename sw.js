@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ragdoll-mayhem-v4';
+const CACHE_NAME = 'ragdoll-mayhem-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './js/config.js',
   './js/audio.js',
   './js/levels.js',
+  './js/platform/ytgameAdapter.js',
   './js/maps/index.js',
   './js/maps/stadium.js',
   './js/maps/desert.js',

@@ -8,3 +8,5 @@ dist/
 *.keystore
 .DS_Store
 Thumbs.db
+_site/
+exports/

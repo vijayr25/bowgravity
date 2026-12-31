@@ -24,11 +24,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build CrazyGames ZIP & stage web assets
+      - name: Build export ZIPs & stage web assets
         run: |
+          python3 build_youtube.py
           python3 build_crazygames.py
           rm -rf _site && mkdir -p _site/download
           cp -r index.html manifest.json sw.js css js assets _site/
+          [ -f favicon.ico ] && cp -f favicon.ico _site/ || true
+          cp exports/bowgravity-youtube.zip _site/download/bowgravity-youtube.zip
           cp exports/bowgravity-crazygames.zip _site/download/bowgravity-crazygames.zip
           touch _site/.nojekyll
 

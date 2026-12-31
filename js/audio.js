@@ -13,14 +13,47 @@ export class SoundFX {
     this.lastStretchPower = 0;
     this.lastCreakMs = 0;
     this.lastStepMs = 0;
+    this.systemAudioEnabled = true;
+    this.systemPaused = false;
   }
 
   get enabled() {
-    return SETTINGS.soundEnabled;
+    return SETTINGS.soundEnabled && this.systemAudioEnabled && !this.systemPaused;
+  }
+
+  setSystemAudioEnabled(flag) {
+    this.systemAudioEnabled = Boolean(flag);
+    if (!this.systemAudioEnabled) {
+      this.stopBowStretch();
+      this.setVolume(0);
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (!this.systemPaused && SETTINGS.soundEnabled) {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.setVolume(SETTINGS.volume);
+    }
+  }
+
+  setSystemPaused(paused) {
+    this.systemPaused = Boolean(paused);
+    if (this.systemPaused) {
+      this.stopBowStretch();
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (this.systemAudioEnabled && SETTINGS.soundEnabled) {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.setVolume(SETTINGS.volume);
+    }
   }
 
   unlock() {
-    if (!SETTINGS.soundEnabled) return;
+    if (!this.enabled) return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -53,7 +86,7 @@ export class SoundFX {
 
   setVolume(vol) {
     if (this.masterGain && this.ctx) {
-      const v = SETTINGS.soundEnabled ? clamp(vol, 0, 1) : 0;
+      const v = this.enabled ? clamp(vol, 0, 1) : 0;
       this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
     }
   }
@@ -63,7 +96,7 @@ export class SoundFX {
   }
 
   playArrowSet() {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
 
@@ -108,7 +141,7 @@ export class SoundFX {
   }
 
   startBowStretch() {
-    if (!SETTINGS.soundEnabled || !this.ctx || this.stretchNodes) return;
+    if (!this.enabled || !this.ctx || this.stretchNodes) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
 
@@ -141,7 +174,7 @@ export class SoundFX {
   }
 
   updateBowStretch(power) {
-    if (!SETTINGS.soundEnabled || !this.ctx) {
+    if (!this.enabled || !this.ctx) {
       this.stopBowStretch();
       return;
     }
@@ -165,7 +198,7 @@ export class SoundFX {
   }
 
   playCreakGrain(power, tightening) {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
 
@@ -216,7 +249,7 @@ export class SoundFX {
 
   playBowRelease(power, pitchScale = 1.0) {
     this.stopBowStretch();
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     const p = clamp(power, 0.1, 1);
@@ -273,7 +306,7 @@ export class SoundFX {
   }
 
   playHit(zone) {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
 
@@ -353,7 +386,7 @@ export class SoundFX {
   }
 
   playWoodStick() {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     const osc = this.ctx.createOscillator();
@@ -381,7 +414,7 @@ export class SoundFX {
   }
 
   playFootstep() {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const ms = performance.now();
     if (ms - this.lastStepMs < 175) return;
     this.lastStepMs = ms;
@@ -401,7 +434,7 @@ export class SoundFX {
   }
 
   playUISelect() {
-    if (!SETTINGS.soundEnabled || !this.ctx) return;
+    if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     const osc = this.ctx.createOscillator();
@@ -418,7 +451,7 @@ export class SoundFX {
   }
 
   playZombieAttack() {
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     const osc = this.ctx.createOscillator();
@@ -439,7 +472,7 @@ export class SoundFX {
   }
 
   playLevelClear() {
-    if (!SETTINGS.soundEnabled || !this.ctx) return;
+    if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
@@ -459,7 +492,7 @@ export class SoundFX {
 
   playKO() {
     this.stopBowStretch();
-    if (!SETTINGS.soundEnabled || !this.ctx || !this.noiseBuf) return;
+    if (!this.enabled || !this.ctx || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const dst = this.out();
     const osc = this.ctx.createOscillator();

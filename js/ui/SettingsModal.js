@@ -4,7 +4,7 @@
 // =============================================================================
 import {
   WORLD_W, WORLD_H, GROUND_Y, CONFIG, DEFAULT_CONFIG, SETTINGS, DIFFICULTIES,
-  GAME_STATE, clamp, saveSettings, saveClearedLevels
+  GAME_STATE, clamp, saveSettings, saveClearedLevels, getTotalClearedCount
 } from '../config.js';
 import { SFX } from '../audio.js';
 import { MAPS, getMapById, getRandomMapId } from '../maps/index.js';
@@ -56,6 +56,11 @@ export function initSettingsModal(game, dom) {
     dom.hudDiffTag.style.color = GAME_STATE.currentDiff.id === 'easy' ? '#4ade80'
       : GAME_STATE.currentDiff.id === 'hard' ? '#fb7185' : '#fbbf24';
     dom.btnAudio.textContent = SETTINGS.soundEnabled ? 'Sound: On' : 'Sound: Off';
+    if (dom.titleBestScore) dom.titleBestScore.textContent = String(GAME_STATE.bestScore);
+    if (dom.titleClearedCount) dom.titleClearedCount.textContent = `${getTotalClearedCount()}/20`;
+    if (dom.titleCurrentTag) dom.titleCurrentTag.textContent = `${map.name} · L${GAME_STATE.currentLevel}`;
+    if (dom.hudScoreVal) dom.hudScoreVal.textContent = String(GAME_STATE.totalScore);
+    if (dom.hudBestVal) dom.hudBestVal.textContent = String(GAME_STATE.bestScore);
   };
 
   const setActiveTab = (tab) => {
@@ -87,7 +92,9 @@ export function initSettingsModal(game, dom) {
       });
       topRow.querySelector('#btnRandNowTab').addEventListener('click', () => {
         selectMap(getRandomMapId(GAME_STATE.currentMap.id), GAME_STATE.currentLevel, true);
-        dom.modalOverlay.classList.add('hidden');
+        if (dom.titleOverlay) dom.titleOverlay.classList.add('hidden');
+        game.setPaused(false, 'title');
+        closeModal();
       });
 
       const grid = document.createElement('div');
@@ -155,7 +162,9 @@ export function initSettingsModal(game, dom) {
         `;
         btn.addEventListener('click', () => {
           selectMap(GAME_STATE.currentMap.id, tpl.level, true);
-          dom.modalOverlay.classList.add('hidden');
+          if (dom.titleOverlay) dom.titleOverlay.classList.add('hidden');
+          game.setPaused(false, 'title');
+          closeModal();
         });
         lGrid.appendChild(btn);
       }
@@ -268,8 +277,12 @@ export function initSettingsModal(game, dom) {
         </div>
         <!-- EXPORT_ONLY_START -->
         <div class="setting-row">
+          <div><strong>YouTube Playables Export</strong><small>Certified ZIP with ytgame SDK, cloud save &amp; score sync</small></div>
+          <a id="btnDownloadYouTube" class="btn btn-primary" href="./download/bowgravity-youtube.zip" download="bowgravity-youtube.zip" style="text-decoration:none;">YouTube ZIP</a>
+        </div>
+        <div class="setting-row">
           <div><strong>CrazyGames Web Export</strong><small>Standalone ZIP with individual HTML/CSS/JS files</small></div>
-          <a id="btnDownloadCrazyGames" class="btn btn-primary" href="./download/bowgravity-crazygames.zip" download="bowgravity-crazygames.zip" style="text-decoration:none;">Download ZIP</a>
+          <a id="btnDownloadCrazyGames" class="btn" href="./download/bowgravity-crazygames.zip" download="bowgravity-crazygames.zip" style="text-decoration:none;">CrazyGames ZIP</a>
         </div>
         <!-- EXPORT_ONLY_END -->
       `;
@@ -315,7 +328,12 @@ export function initSettingsModal(game, dom) {
       });
       grpAudio.querySelector('#btnClearProgress').addEventListener('click', () => {
         for (const k of Object.keys(GAME_STATE.clearedLevels)) GAME_STATE.clearedLevels[k].clear();
-        saveClearedLevels(); SFX.playUISelect();
+        GAME_STATE.bestScore = 0;
+        GAME_STATE.totalScore = 0;
+        GAME_STATE.totalHeadshots = 0;
+        saveClearedLevels();
+        updateBadges();
+        SFX.playUISelect();
       });
     }
 
@@ -366,20 +384,81 @@ export function initSettingsModal(game, dom) {
     }
   };
 
+  const closeModal = () => {
+    dom.modalOverlay.classList.add('hidden');
+    game.setPaused(false, 'modal');
+  };
+
   const openModal = (tab = 'maps') => {
     SFX.unlock();
+    game.setPaused(true, 'modal');
     setActiveTab(tab);
     dom.modalOverlay.classList.remove('hidden');
+  };
+
+  const startFromTitle = () => {
+    SFX.unlock();
+    SFX.playUISelect();
+    if (dom.titleOverlay) dom.titleOverlay.classList.add('hidden');
+    game.setPaused(false, 'user');
+    game.setPaused(false, 'title');
+    updateBadges();
+  };
+
+  const returnToTitle = () => {
+    SFX.stopBowStretch();
+    dom.modalOverlay.classList.add('hidden');
+    dom.endOverlay.classList.add('hidden');
+    if (dom.pauseOverlay) dom.pauseOverlay.classList.add('hidden');
+    game.setPaused(false, 'modal');
+    game.setPaused(false, 'user');
+    game.restartDuel(false);
+    game.setPaused(true, 'title');
+    updateBadges();
+    if (dom.titleOverlay) dom.titleOverlay.classList.remove('hidden');
   };
 
   dom.btnMaps.addEventListener('click', () => openModal('maps'));
   dom.btnChars.addEventListener('click', () => openModal('characters'));
   dom.btnSettings.addEventListener('click', () => openModal('settings'));
   dom.btnOpenMapsOverlay.addEventListener('click', () => openModal('maps'));
-  dom.btnCloseModal.addEventListener('click', () => dom.modalOverlay.classList.add('hidden'));
+  dom.btnCloseModal.addEventListener('click', closeModal);
   dom.modalOverlay.addEventListener('click', (e) => {
-    if (e.target === dom.modalOverlay) dom.modalOverlay.classList.add('hidden');
+    if (e.target === dom.modalOverlay) closeModal();
   });
+  if (dom.btnPlayStart) dom.btnPlayStart.addEventListener('click', startFromTitle);
+  if (dom.btnTitleMaps) dom.btnTitleMaps.addEventListener('click', () => openModal('maps'));
+  if (dom.btnTitleChars) dom.btnTitleChars.addEventListener('click', () => openModal('characters'));
+  if (dom.btnTitleSettings) dom.btnTitleSettings.addEventListener('click', () => openModal('settings'));
+
+  if (dom.btnPause) {
+    dom.btnPause.addEventListener('click', () => {
+      if (game.pauseReasons.has('title')) return;
+      SFX.unlock(); SFX.playUISelect();
+      game.setPaused(!game.pauseReasons.has('user'), 'user');
+    });
+  }
+  if (dom.btnResumePause) {
+    dom.btnResumePause.addEventListener('click', () => {
+      SFX.unlock(); SFX.playUISelect();
+      game.setPaused(false, 'user');
+    });
+  }
+  if (dom.btnRestartPause) {
+    dom.btnRestartPause.addEventListener('click', () => {
+      SFX.unlock(); SFX.playUISelect();
+      game.setPaused(false, 'user');
+      game.restartDuel(false);
+    });
+  }
+  if (dom.btnSettingsPause) {
+    dom.btnSettingsPause.addEventListener('click', () => {
+      game.setPaused(false, 'user');
+      openModal('settings');
+    });
+  }
+  if (dom.btnTitlePause) dom.btnTitlePause.addEventListener('click', returnToTitle);
+
   dom.modalOverlay.querySelectorAll('.tab-btn').forEach((b) => {
     b.addEventListener('click', () => { SFX.unlock(); SFX.playUISelect(); setActiveTab(b.dataset.tab); });
   });
@@ -387,14 +466,18 @@ export function initSettingsModal(game, dom) {
     SETTINGS.soundEnabled = !SETTINGS.soundEnabled;
     saveSettings();
     if (SETTINGS.soundEnabled) SFX.unlock();
-    else SFX.stopBowStretch();
+    else { SFX.stopBowStretch(); SFX.setVolume(0); }
     updateBadges();
   });
   dom.btnRestartTop.addEventListener('click', () => {
+    game.setPaused(false, 'user');
+    if (dom.titleOverlay && !dom.titleOverlay.classList.contains('hidden')) {
+      startFromTitle();
+    }
     if (SETTINGS.autoRandomMap) selectMap(getRandomMapId(GAME_STATE.currentMap.id), GAME_STATE.currentLevel, true);
-    else game.restartDuel();
+    else game.restartDuel(false);
   });
-  dom.btnRestartOverlay.addEventListener('click', () => game.restartDuel());
+  dom.btnRestartOverlay.addEventListener('click', () => game.restartDuel(false));
   dom.btnNextLevelOverlay.addEventListener('click', () => {
     if (GAME_STATE.currentLevel < 5) {
       selectMap(SETTINGS.autoRandomMap ? getRandomMapId(GAME_STATE.currentMap.id) : GAME_STATE.currentMap.id, GAME_STATE.currentLevel + 1, true);
@@ -404,11 +487,15 @@ export function initSettingsModal(game, dom) {
     }
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dom.modalOverlay.classList.contains('hidden')) {
-      dom.modalOverlay.classList.add('hidden');
+    if (e.key === 'Escape') {
+      if (!dom.modalOverlay.classList.contains('hidden')) {
+        closeModal();
+      } else if (!game.pauseReasons.has('title')) {
+        game.setPaused(!game.pauseReasons.has('user'), 'user');
+      }
     }
   });
 
   updateBadges();
-  return { openModal, selectMap, updateBadges };
+  return { openModal, closeModal, selectMap, updateBadges };
 }

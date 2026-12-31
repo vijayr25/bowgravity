@@ -1,6 +1,7 @@
 // =============================================================================
 // SHARED CONFIGURATION, CONSTANTS, MATH HELPERS & PERSISTENT SETTINGS
 // =============================================================================
+import { YT } from './platform/ytgameAdapter.js';
 
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
@@ -66,6 +67,7 @@ export function saveSettings() {
   } catch (_) {
     // Ignore storage quota errors
   }
+  YT.scheduleSave(buildSavePayload());
 }
 
 export const LAYER = {
@@ -125,6 +127,11 @@ export const GAME_STATE = {
   currentDiff: DIFFICULTIES.normal,
   currentLevel: 1,
   obstacles: [],
+  bestScore: 0,
+  totalScore: 0,
+  totalHeadshots: 0,
+  winsP1: 0,
+  winsAI: 0,
   clearedLevels: {
     stadium: new Set(),
     desert: new Set(),
@@ -133,6 +140,40 @@ export const GAME_STATE = {
   }
 };
 
+export function buildSavePayload() {
+  const cleared = {};
+  for (const [k, set] of Object.entries(GAME_STATE.clearedLevels)) {
+    cleared[k] = Array.from(set);
+  }
+  return {
+    v: 2,
+    settings: { ...SETTINGS },
+    cleared,
+    bestScore: Math.max(0, Math.floor(GAME_STATE.bestScore || 0)),
+    totalHeadshots: Math.max(0, Math.floor(GAME_STATE.totalHeadshots || 0))
+  };
+}
+
+export function applySaveData(data) {
+  if (!data || typeof data !== 'object') return;
+  if (data.settings && typeof data.settings === 'object') {
+    Object.assign(SETTINGS, data.settings);
+  }
+  if (data.cleared && typeof data.cleared === 'object') {
+    for (const [k, arr] of Object.entries(data.cleared)) {
+      if (Array.isArray(arr)) {
+        GAME_STATE.clearedLevels[k] = new Set(arr.filter((n) => n >= 1 && n <= 5));
+      }
+    }
+  }
+  if (typeof data.bestScore === 'number' && Number.isFinite(data.bestScore)) {
+    GAME_STATE.bestScore = Math.max(GAME_STATE.bestScore, Math.floor(data.bestScore));
+  }
+  if (typeof data.totalHeadshots === 'number' && Number.isFinite(data.totalHeadshots)) {
+    GAME_STATE.totalHeadshots = Math.max(GAME_STATE.totalHeadshots, Math.floor(data.totalHeadshots));
+  }
+}
+
 export function saveClearedLevels() {
   try {
     const out = {};
@@ -140,20 +181,38 @@ export function saveClearedLevels() {
       out[k] = Array.from(set);
     }
     localStorage.setItem('ragdoll_mayhem_progress_v1', JSON.stringify(out));
+    localStorage.setItem('ragdoll_mayhem_stats_v1', JSON.stringify({
+      bestScore: Math.max(0, Math.floor(GAME_STATE.bestScore || 0)),
+      totalHeadshots: Math.max(0, Math.floor(GAME_STATE.totalHeadshots || 0))
+    }));
   } catch (_) {}
+  YT.scheduleSave(buildSavePayload());
 }
 
 export function loadClearedLevels() {
   try {
     const raw = localStorage.getItem('ragdoll_mayhem_progress_v1');
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    for (const [k, arr] of Object.entries(parsed || {})) {
-      if (Array.isArray(arr)) {
-        GAME_STATE.clearedLevels[k] = new Set(arr);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      for (const [k, arr] of Object.entries(parsed || {})) {
+        if (Array.isArray(arr)) {
+          GAME_STATE.clearedLevels[k] = new Set(arr);
+        }
       }
     }
+    const rawStats = localStorage.getItem('ragdoll_mayhem_stats_v1');
+    if (rawStats) {
+      const st = JSON.parse(rawStats);
+      if (typeof st?.bestScore === 'number') GAME_STATE.bestScore = Math.max(0, Math.floor(st.bestScore));
+      if (typeof st?.totalHeadshots === 'number') GAME_STATE.totalHeadshots = Math.max(0, Math.floor(st.totalHeadshots));
+    }
   } catch (_) {}
+}
+
+export function getTotalClearedCount() {
+  let n = 0;
+  for (const set of Object.values(GAME_STATE.clearedLevels)) n += set.size;
+  return n;
 }
 
 export function triggerHaptic(pattern) {

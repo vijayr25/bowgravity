@@ -26,6 +26,15 @@ app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(ROOT, 'index.html'));
 });
 
+app.get('/download/bowgravity-youtube.zip', (req, res) => {
+  const zipFile = path.join(ROOT, 'exports', 'bowgravity-youtube.zip');
+  res.download(zipFile, 'bowgravity-youtube.zip', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'YouTube Playables export ZIP not found. Run npm run export:youtube.' });
+    }
+  });
+});
+
 app.get('/download/bowgravity-crazygames.zip', (req, res) => {
   const zipFile = path.join(ROOT, 'exports', 'bowgravity-crazygames.zip');
   res.download(zipFile, 'bowgravity-crazygames.zip', (err) => {
